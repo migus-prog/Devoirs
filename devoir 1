@@ -1,0 +1,337 @@
+CREATE TABLE customers (
+    customer_id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100),
+    email VARCHAR(100) UNIQUE,
+    country VARCHAR(50),
+    signup_date DATE
+);
+
+-- Products
+CREATE TABLE products (
+    product_id SERIAL PRIMARY KEY,
+    product_name VARCHAR(100),
+    category VARCHAR(50),
+    price NUMERIC(10,2),
+    cost NUMERIC(10,2)
+);
+
+-- Orders
+CREATE TABLE orders (
+    order_id SERIAL PRIMARY KEY,
+    customer_id INT REFERENCES customers(customer_id),
+    order_date DATE,
+    status VARCHAR(20) CHECK (status IN ('completed', 'cancelled', 'pending'))
+);
+
+-- Order Items
+CREATE TABLE order_items (
+    order_item_id SERIAL PRIMARY KEY,
+    order_id INT REFERENCES orders(order_id),
+    product_id INT REFERENCES products(product_id),
+    quantity INT,
+    unit_price NUMERIC(10,2)
+);
+
+-- Payments
+CREATE TABLE payments (
+    payment_id SERIAL PRIMARY KEY,
+    order_id INT REFERENCES orders(order_id),
+    payment_date DATE,
+    payment_method VARCHAR(30),
+    amount NUMERIC(10,2),
+    payment_status VARCHAR(20)
+);
+
+INSERT INTO customers (full_name, email, country, signup_date) VALUES
+('Jean Dupont','jean.dupont@mail.com','France','2023-01-15'),
+('Marie Laurent','marie.l@mail.com','France','2023-02-10'),
+('Paul Martin','paul.m@mail.com','Canada','2023-03-01'),
+('Sophie Bernard','sophie.b@mail.com','Belgique','2023-03-12'),
+('Luc Moreau','luc.m@mail.com','France','2023-04-05'),
+('Emma Robert','emma.r@mail.com','Suisse','2023-04-20'),
+('David Smith','d.smith@mail.com','USA','2023-05-02'),
+('Sarah Johnson','s.johnson@mail.com','USA','2023-05-18'),
+('Mohamed Ali','m.ali@mail.com','Maroc','2023-06-01'),
+('Amina Ben','amina.b@mail.com','Tunisie','2023-06-12'),
+('Carlos Gomez','c.gomez@mail.com','Espagne','2023-06-30'),
+('Luis Perez','l.perez@mail.com','Mexique','2023-07-05'),
+('Anna Rossi','a.rossi@mail.com','Italie','2023-07-15'),
+('Marco Bianchi','m.bianchi@mail.com','Italie','2023-07-22'),
+('Fatou Diop','f.diop@mail.com','Sénégal','2023-08-01'),
+('Ibrahima Sow','i.sow@mail.com','Sénégal','2023-08-12'),
+('Youssef El','y.el@mail.com','Maroc','2023-08-25'),
+('Linda Brown','l.brown@mail.com','UK','2023-09-01'),
+('James Wilson','j.wilson@mail.com','UK','2023-09-10'),
+('Chen Wei','chen.wei@mail.com','Chine','2023-09-20'),
+('Li Ming','li.ming@mail.com','Chine','2023-10-01'),
+('Akira Tanaka','akira.t@mail.com','Japon','2023-10-15'),
+('Kenji Sato','k.sato@mail.com','Japon','2023-10-22'),
+('Hans Müller','h.mueller@mail.com','Allemagne','2023-11-01'),
+('Laura Schmidt','l.schmidt@mail.com','Allemagne','2023-11-10'),
+('Pedro Silva','p.silva@mail.com','Portugal','2023-11-20'),
+('Joao Costa','j.costa@mail.com','Portugal','2023-12-01'),
+('Nora Hansen','n.hansen@mail.com','Danemark','2023-12-10'),
+('Omar Khaled','o.khaled@mail.com','Égypte','2023-12-15'),
+('Rania Nassar','r.nassar@mail.com','Égypte','2023-12-20');
+
+INSERT INTO products (product_name, category, price, cost) VALUES
+('Laptop Pro 15','Electronics',1200,850),
+('Smartphone X','Electronics',800,550),
+('Tablet Plus','Electronics',500,350),
+('Wireless Mouse','Accessories',40,15),
+('Mechanical Keyboard','Accessories',120,60),
+('USB-C Hub','Accessories',70,30),
+('Monitor 27','Electronics',300,200),
+('Headphones','Audio',150,80),
+('Bluetooth Speaker','Audio',110,60),
+('Smartwatch','Wearables',250,160),
+('Fitness Tracker','Wearables',90,45),
+('Gaming Chair','Furniture',350,220),
+('Office Desk','Furniture',450,300),
+('Webcam HD','Accessories',85,40),
+('External SSD 1TB','Storage',180,120),
+('Power Bank','Accessories',60,25),
+('Router WiFi 6','Networking',200,130),
+('Printer Laser','Office',280,190),
+('Ink Cartridge','Office',55,20),
+('Paper Pack A4','Office',25,10);
+
+INSERT INTO orders (customer_id, order_date, status)
+SELECT
+    (random()*29 + 1)::INT,
+    DATE '2023-01-01' + (random()*364)::INT,
+    (ARRAY['completed','pending','cancelled'])[floor(random()*3)+1]
+FROM generate_series(1,100);
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+SELECT
+    (random()*99 + 1)::INT,
+    (random()*19 + 1)::INT,
+    (random()*4 + 1)::INT,
+    (random()*400 + 20)::NUMERIC(10,2)
+FROM generate_series(1,200);
+
+INSERT INTO payments (order_id, payment_date, payment_method, amount, payment_status)
+SELECT
+    order_id,
+    order_date + 1,
+    (ARRAY['credit_card','paypal','bank_transfer'])[floor(random()*3)+1],
+    (random()*800 + 50)::NUMERIC(10,2),
+    CASE
+        WHEN status = 'completed' THEN 'paid'
+        WHEN status = 'pending' THEN 'pending'
+        ELSE 'failed'
+    END
+FROM orders;
+
+/* Question 1: Écris une requête SQL qui affiche les 10 clients ayant généré le plus de chiffre d’affaires, en indiquant :
+	•	nombre total de commandes
+	•	chiffre d’affaires total
+	•	panier moyen
+(Exclure les commandes annulées)
+*/
+
+SELECT
+    c.customer_id,
+    c.full_name,
+    COUNT(DISTINCT o.order_id) AS total_orders,
+    SUM(oi.quantity * oi.unit_price) AS total_revenue,
+    AVG(order_total) AS average_basket
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+JOIN (
+    SELECT
+        order_id,
+        SUM(quantity * unit_price) AS order_total
+    FROM order_items
+    GROUP BY order_id
+) ot ON o.order_id = ot.order_id
+JOIN order_items oi ON o.order_id = oi.order_id
+WHERE o.status <> 'cancelled'
+GROUP BY c.customer_id, c.full_name
+ORDER BY total_revenue DESC
+LIMIT 10;
+
+/*QUESTION 2Écris une requête SQL qui calcule, par catégorie de produit :
+	•	chiffre d’affaires total
+	•	marge totale
+	•	taux de marge (%)
+(Classer les catégories par marge décroissante)
+ */
+ SELECT
+    p.category,
+    SUM(oi.quantity * oi.unit_price) AS total_revenue,
+    SUM(oi.quantity * (oi.unit_price - p.cost)) AS total_margin,
+    ROUND(
+        SUM(oi.quantity * (oi.unit_price - p.cost))
+        / NULLIF(SUM(oi.quantity * oi.unit_price), 0) * 100,
+        2
+    ) AS margin_rate_pct
+FROM products p
+JOIN order_items oi ON p.product_id = oi.product_id
+JOIN orders o ON oi.order_id = o.order_id
+WHERE o.status = 'completed'
+GROUP BY p.category
+ORDER BY total_margin DESC;
+
+/*QUESTION 3 Écris une requête SQL qui identifie les clients dont le panier moyen est supérieur au panier moyen global.
+(Interdiction d’utiliser une valeur codée en dur)
+*/
+WITH customer_basket AS (
+    SELECT
+        o.customer_id,
+        AVG(oi.quantity * oi.unit_price) AS avg_basket
+    FROM orders o
+    JOIN order_items oi ON o.order_id = oi.order_id
+    WHERE o.status = 'completed'
+    GROUP BY o.customer_id
+),
+global_basket AS (
+    SELECT AVG(avg_basket) AS global_avg
+    FROM customer_basket
+)
+SELECT
+    c.customer_id,
+    c.full_name,
+    cb.avg_basket
+FROM customer_basket cb
+JOIN customers c ON cb.customer_id = c.customer_id
+CROSS JOIN global_basket gb
+WHERE cb.avg_basket > gb.global_avg;
+
+/* QUESTION 4 Écris une requête SQL qui retourne la liste des produits qui n’ont jamais été vendus.*/
+SELECT
+    p.product_id,
+    p.product_name,
+    p.category
+FROM products p
+LEFT JOIN order_items oi ON p.product_id = oi.product_id
+WHERE oi.product_id IS NULL; /* je n'ai pas pu afficher je veux que vous dites pourquoi le résultat ne s'affiche pas*/
+ 
+ /* QUESTION 5  Écris une requête SQL qui affiche, pour chaque client :
+	•	la date de sa première commande
+	•	la date de sa dernière commande
+	•	le nombre de jours entre ces deux dates
+(Utiliser des fonctions analytiques)
+*/
+SELECT DISTINCT
+    customer_id,
+    MIN(order_date) OVER (PARTITION BY customer_id) AS first_order_date,
+    MAX(order_date) OVER (PARTITION BY customer_id) AS last_order_date,
+    MAX(order_date) OVER (PARTITION BY customer_id)
+      - MIN(order_date) OVER (PARTITION BY customer_id) AS days_between
+FROM orders
+WHERE status <> 'cancelled';
+
+/*QUESTION 6 Écris une requête SQL qui classe les produits par chiffre d’affaires à l’intérieur de chaque catégorie, en utilisant RANK() ou DENSE_RANK().*/
+
+SELECT
+    p.category,
+    p.product_name,
+    SUM(oi.quantity * oi.unit_price) AS revenue,
+    RANK() OVER (
+        PARTITION BY p.category
+        ORDER BY SUM(oi.quantity * oi.unit_price) DESC
+    ) AS category_rank
+FROM products p
+JOIN order_items oi ON p.product_id = oi.product_id
+JOIN orders o ON oi.order_id = o.order_id
+WHERE o.status = 'completed'
+GROUP BY p.category, p.product_name
+ORDER BY p.category, category_rank;
+
+/*QUESTION 7 Écris une requête SQL qui calcule le taux de rétention mensuel des clients :
+	•	nombre de clients actifs le mois N
+	•	nombre de clients revenus le mois N+1
+	•	taux de rétention (%)
+*/
+WITH monthly_activity AS (
+    SELECT DISTINCT
+        customer_id,
+        DATE_TRUNC('month', order_date) AS month
+    FROM orders
+    WHERE status = 'completed'
+),
+retention AS (
+    SELECT
+        m1.month AS month_n,
+        COUNT(DISTINCT m1.customer_id) AS active_customers,
+        COUNT(DISTINCT m2.customer_id) AS retained_customers
+    FROM monthly_activity m1
+    LEFT JOIN monthly_activity m2
+        ON m1.customer_id = m2.customer_id
+       AND m2.month = m1.month + INTERVAL '1 month'
+    GROUP BY m1.month
+)
+SELECT
+    month_n,
+    active_customers,
+    retained_customers,
+    ROUND(retained_customers::NUMERIC / NULLIF(active_customers,0) * 100, 2)
+        AS retention_rate_pct
+FROM retention
+ORDER BY month_n;
+
+/*QUESTION 8 Écris une requête SQL qui identifie les clients à risque de churn :
+	•	au moins 3 commandes au total
+	•	aucune commande depuis plus de 90 jours
+*/
+SELECT
+    c.customer_id,
+    c.full_name,
+    COUNT(o.order_id) AS total_orders,
+    MAX(o.order_date) AS last_order_date
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.status = 'completed'
+GROUP BY c.customer_id, c.full_name
+HAVING COUNT(o.order_id) >= 3
+   AND MAX(o.order_date) < CURRENT_DATE - INTERVAL '90 days';
+
+/*QUESTION 9 Écris une requête SQL qui calcule, par mois :
+	•	chiffre d’affaires total
+	•	taux de croissance par rapport au mois précédent (%)
+(Utiliser CTE + LAG())
+*/
+WITH monthly_revenue AS (
+    SELECT
+        DATE_TRUNC('month', o.order_date) AS month,
+        SUM(oi.quantity * oi.unit_price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON o.order_id = oi.order_id
+    WHERE o.status = 'completed'
+    GROUP BY DATE_TRUNC('month', o.order_date)
+)
+SELECT
+    month,
+    revenue,
+    ROUND(
+        (revenue - LAG(revenue) OVER (ORDER BY month))
+        / NULLIF(LAG(revenue) OVER (ORDER BY month), 0) * 100,
+        2
+    ) AS growth_rate_pct
+FROM monthly_revenue
+ORDER BY month;
+
+/*QUESTION 10 Écris une requête SQL qui crée une vue customer_ltv contenant :
+	•	nombre total de commandes
+	•	chiffre d’affaires total
+	•	valeur vie client (LTV)
+	•	classement global des clients
+*/
+
+CREATE OR REPLACE VIEW customer_ltv AS
+SELECT
+    c.customer_id,
+    c.full_name,
+    COUNT(DISTINCT o.order_id) AS total_orders,
+    SUM(oi.quantity * oi.unit_price) AS total_revenue,
+    SUM(oi.quantity * oi.unit_price) AS ltv,
+    RANK() OVER (
+        ORDER BY SUM(oi.quantity * oi.unit_price) DESC
+    ) AS global_rank
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+JOIN order_items oi ON o.order_id = oi.order_id
+WHERE o.status = 'completed'
+GROUP BY c.customer_id, c.full_name;
